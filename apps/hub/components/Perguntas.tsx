@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { supabaseBrowser } from '@/lib/supabase/client'
 import { minutosAte, useAgora } from '@/lib/useAgora'
+import { oculta } from '@/lib/din'
 
 export type Aviso = { id: number; origem?: string; titulo: string; corpo: string | null; pergunta: string | null; opcoes: string[] | null; link: string | null; status: string }
 type Acao = { acao_id?: number; requer_sim?: boolean; pergunta?: string; expira_em?: string; desfazer?: { acao_id: number; ate: string } | null } | null
@@ -62,8 +63,8 @@ function Cartao({ a, destaque }: { a: Aviso; destaque?: boolean }) {
   return (
     <section className={`card ai stack${destaque ? ' brief-card' : ''}`} style={{ gap: 8 }} aria-label={resposta ? 'Resposta da IARA' : 'Pergunta da IARA'}>
       <span className="tag ai">{resposta ? 'Resposta da IARA' : 'Pergunta da IARA'}</span>
-      <h2 style={{ margin: 0, fontSize: '1rem' }}>{a.titulo}</h2>
-      {a.corpo && <p className="small" style={{ margin: 0 }}>{a.corpo}</p>}
+      <h2 style={{ margin: 0, fontSize: '1rem' }}>{oculta(a.titulo)}</h2>
+      {a.corpo && <p className="small" style={{ margin: 0 }}>{oculta(a.corpo)}</p>}
       {a.pergunta && <p style={{ margin: 0, fontWeight: 600 }}>{a.pergunta}</p>}
       {!r && a.status !== 'respondido' && (
         <div className="row" style={{ flexWrap: 'wrap' }}>

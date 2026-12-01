@@ -260,10 +260,11 @@ async function enviarAvisos(uid) {
   for (const a of lote ?? []){
     const r = await send(uid, {
       title: a.titulo,
+      // modo privado (01/12): valor em reais não aparece na tela bloqueada; o hub mostra ao tocar no olho
       body: [
         a.corpo,
         a.pergunta
-      ].filter(Boolean).join(' '),
+      ].filter(Boolean).join(' ').replace(/[+−-]?R\$\s?\d[\d.,]*(?:\s(?:mil|mi|bi)\b)?/g, 'R$ ••••'),
       url: `${HUB_URL}/hoje?pergunta=${a.id}`,
       tag: `aviso-${a.id}`,
       badge: undefined

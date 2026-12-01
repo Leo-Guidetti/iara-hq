@@ -50,6 +50,40 @@ const lastFour = (n)=>{
   const d = (n ?? '').replace(/\D/g, '');
   return d.length >= 4 ? d.slice(-4) : null;
 };
+// Fatura do cartão (pedido do Leo, 01/12): ele paga tudo numa fatura mensal, então a IARA avisa o vencimento da fatura
+// (core.avisos_enfileirar via airton.faturas), não cada parcela. Guarda dia de fechamento/vencimento na conta e a fatura
+// atual em settings 'fatura:<conta>'. Falha aqui nunca derruba a sincronização.
+async function guardarFatura(db, userId, accId, pa) {
+  const cd = pa.creditData ?? {};
+  const venc = cd.balanceDueDate ? localDate(cd.balanceDueDate) : null;
+  const fech = cd.balanceCloseDate ? localDate(cd.balanceCloseDate) : null;
+  const dias = {
+    ...fech ? { closing_day: Number(fech.slice(8, 10)) } : {},
+    ...venc ? { due_day: Number(venc.slice(8, 10)) } : {}
+  };
+  if (Object.keys(dias).length) await db.from('accounts').update(dias).eq('id', accId);
+  let bills = [];
+  try {
+    bills = (await pg(`bills?accountId=${pa.id}`)).results ?? [];
+  } catch  {}
+  const comData = bills.filter((b)=>b.dueDate).map((b)=>({ ...b, due: localDate(b.dueDate) }));
+  // a fatura do vencimento informado pela conta; sem ele, a mais recente
+  const bill = venc ? comData.find((b)=>days(b.due, venc) <= 5) : comData.sort((a, b)=>b.due.localeCompare(a.due))[0];
+  const due = venc ?? bill?.due ?? null;
+  if (!due) return;
+  await db.from('settings').upsert({
+    user_id: userId,
+    key: `fatura:${accId}`,
+    value: {
+      due_date: due,
+      close_date: fech,
+      total: typeof bill?.totalAmount === 'number' ? Math.abs(bill.totalAmount) : null,
+      minimum: bill?.minimumPaymentAmount ?? cd.minimumPayment ?? null,
+      fetched_at: new Date().toISOString()
+    },
+    updated_at: new Date().toISOString()
+  }, { onConflict: 'user_id,key' });
+}
 function institutionOf(s) {
   const n = s.toLowerCase();
   if (/nubank|nu pagamentos|\bnu\b|platinum|ultravioleta/.test(n)) return 'nubank';
@@ -151,6 +185,7 @@ async function syncUser(userId, onlyItem) {
           acc = created;
           accounts.push(created);
         }
+        if (type === 'credit' && acc) await guardarFatura(db, userId, acc.id, pa).catch((e)=>console.error('fatura', e));
         let from;
         if (cursors[pa.id]) from = addDays(cursors[pa.id], -10);
         else {
