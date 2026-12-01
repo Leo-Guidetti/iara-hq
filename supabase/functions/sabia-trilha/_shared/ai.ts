@@ -65,10 +65,10 @@ function cost(model, u, provider) {
   ];
   return (u.input * pi + u.cacheWrite * pi * 1.25 + u.cacheRead * pi * cr + u.output * po) / 1e6 + (provider === 'anthropic' ? u.searches * WEB_SEARCH_USD : 0);
 }
-/** Teto mensal geral do HQ (IARA_AI_BUDGET_USD, padrão 10) e opcional por funcionalidade. */ export async function checkBudget(feature) {
+/** Teto mensal geral do HQ (IARA_AI_BUDGET_USD, padrão 10) e opcional por funcionalidade. A voz (feature voz) tem teto próprio no iara-voz e fica fora do geral. */ export async function checkBudget(feature) {
   const total = Number(Deno.env.get(`${APP}_AI_BUDGET_USD`) ?? '10');
   const own = Number(Deno.env.get(`${APP}_AI_BUDGET_USD_${slug(feature)}`) ?? '0');
-  const [r] = await sql`select coalesce(sum(cost_usd),0)::float total, coalesce(sum(cost_usd) filter (where feature = ${feature}),0)::float mine
+  const [r] = await sql`select coalesce(sum(cost_usd) filter (where feature <> 'voz'),0)::float total, coalesce(sum(cost_usd) filter (where feature = ${feature}),0)::float mine
     from core.ai_usage where at >= date_trunc('month', now() at time zone 'America/Sao_Paulo') at time zone 'America/Sao_Paulo'`;
   if (total > 0 && r.total >= total) throw new Error(`Teto mensal de IA do HQ atingido (US$ ${r.total.toFixed(2)} de ${total}).`);
   if (own > 0 && r.mine >= own) throw new Error(`Teto mensal de "${feature}" atingido (US$ ${r.mine.toFixed(2)} de ${own}).`);
