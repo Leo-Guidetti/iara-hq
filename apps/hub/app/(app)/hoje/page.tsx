@@ -14,7 +14,7 @@ import { Tabs } from '@/components/Tabs'
 import { ABAS_HOJE, type LogoKey } from '@/lib/apps'
 import { ExpedienteCard } from '../semana/Entrada'
 import type { Painel } from '../semana/tipos'
-import { Checklist, type ItemDia } from './Checklist'
+import { Checklist, type DadosChecklist } from './Checklist'
 
 export const dynamic = 'force-dynamic'
 
@@ -47,7 +47,7 @@ export default async function Hoje({ searchParams }: { searchParams: Promise<{ p
   const me = (await currentUser())!
   const raw = me.sb as unknown as SupabaseClient
   const today = spDate()
-  const [sessoes, alertas, pend, mes, iara, sab, dia, semana, planosRaw, decRaw, avisosRaw, painelRaw] = await Promise.all([
+  const [sessoes, alertas, pend, mes, iara, sab, dia, semana, planosRaw, decRaw, avisosRaw, painelRaw, checkRaw] = await Promise.all([
     seguro(me.sb.from('plan_sessions').select('id, title, status, duration_min').eq('local_date', today).order('id')),
     seguro(raw.rpc('hub_alertas')),
     seguro(raw.schema('airton').rpc('review_counts', { p_user: me.user.id })),
@@ -60,6 +60,7 @@ export default async function Hoje({ searchParams }: { searchParams: Promise<{ p
     seguro(raw.rpc('hub_decisoes')),
     seguro(raw.rpc('hub_avisos')),
     seguro(raw.rpc('hub_semana_painel')),
+    seguro(raw.rpc('hub_checklist')),
   ])
   const painel = painelRaw && painelRaw !== 'erro' ? (painelRaw as Painel) : null
   const avisos = avisosRaw && avisosRaw !== 'erro' ? ((avisosRaw as { itens?: Aviso[] }).itens ?? []) : []
@@ -98,10 +99,11 @@ export default async function Hoje({ searchParams }: { searchParams: Promise<{ p
 
   // Briefing único do dia (IARA, todas as áreas) e IARA House só com o que é da casa.
   const c = iara && iara !== 'erro' ? (iara as CasaResumo) : null
-  // Checklist diário: a fila de hoje de todos os agentes (o que é de amanhã fica para amanhã).
-  const checklist: ItemDia[] = (c?.itens ?? []).filter((i) => i.data <= today).map((i) => ({ id: i.id, origem: i.origem, titulo: i.titulo, minutos: i.minutos }))
+  // Checklist do dia: hoje separado do que ficou de antes; rotina de dia anterior expira (public.hub_checklist).
+  const checklist = checkRaw && checkRaw !== 'erro' ? (checkRaw as DadosChecklist) : null
   const briefing = c?.briefings.find((b) => b.tipo === 'manha') ?? c?.briefings[0] ?? null
-  const casa: Linha[] = (c?.itens ?? []).filter((i) => i.origem === 'iara').map((i) => ({ texto: i.titulo, destaque: true }))
+  const casa: Linha[] = [...(checklist?.hoje.filter((i) => !i.feito) ?? []), ...(checklist?.pendentes ?? [])]
+    .filter((i) => i.origem === 'iara').map((i) => ({ texto: i.titulo, destaque: true }))
 
   // SabIA: a trilha do dia.
   const sabia: Linha[] = []
@@ -166,7 +168,7 @@ export default async function Hoje({ searchParams }: { searchParams: Promise<{ p
               <span className="small muted">Checklist diário</span>
               {atrasadas.length > 0 && <Link className="small" href="/planos" style={{ color: 'var(--alert)' }}>{plural(atrasadas.length, 'meta fora do ritmo', 'metas fora do ritmo')}</Link>}
             </div>
-            {iara === 'erro' ? <p className="small muted" style={{ margin: 0 }}>Não consegui carregar agora.</p> : <Checklist itens={checklist} adicionar={today} />}
+            {checklist ? <Checklist dados={checklist} adicionar={today} hoje={today} /> : <p className="small muted" style={{ margin: 0 }}>Não consegui carregar agora.</p>}
           </section>
 
         </div>
