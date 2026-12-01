@@ -11,7 +11,7 @@ import { Sol } from '@/components/Sol'
 import { Falar } from '@/components/Falar'
 import { ModoTela } from '@/components/ModoTela'
 import { Olho } from '@/components/Olho'
-import { Checklist, type ItemDia } from '../../(app)/hoje/Checklist'
+import { Checklist, type DadosChecklist } from '../../(app)/hoje/Checklist'
 import type { Painel, PlanoSemana } from '../../(app)/semana/tipos'
 
 export const dynamic = 'force-dynamic'
@@ -21,7 +21,6 @@ async function seguro<T>(p: PromiseLike<{ data: T | null; error: unknown }>): Pr
   try { const { data, error } = await p; return error ? null : data } catch { return null }
 }
 
-type Casa = { itens: { id: number; origem: string; titulo: string; data: string; minutos: number | null }[] } | null
 type Sabia = { trilha: { minutos: number; hoje: boolean } | null; itens: { titulo: string; minutos: number; status: string }[] } | null
 type Tarefa = { titulo: string; data: string; status: string }
 type Cartao = { app: LogoKey; href: string; nome: string; titulo: string; valor?: React.ReactNode; detalhe?: React.ReactNode; barra?: number }
@@ -41,7 +40,7 @@ export default async function Central() {
   const [sessoes, mes, casa, sab, dia, semana, tarefas, painel, plano, adesao] = await Promise.all([
     seguro(me.sb.from('plan_sessions').select('id, title, status, duration_min').eq('local_date', hoje).order('id')),
     seguro(raw.schema('airton').rpc('month_plan', { p_user: me.user.id })),
-    seguro(raw.rpc('hub_casa')),
+    seguro(raw.rpc('hub_checklist')),
     seguro(raw.rpc('hub_sabia')),
     seguro(raw.rpc('hub_dia')),
     seguro(raw.rpc('hub_semana_hoje')),
@@ -52,14 +51,14 @@ export default async function Central() {
   ])
   const m = (mes ?? null) as { available?: number; spentTotal?: number; upcoming?: { date: string; label: string; amount: number }[] } | null
   const sb = (sab ?? null) as Sabia
-  const c = (casa ?? null) as Casa
   const agora = agoraSP()
 
   const blocos = blocosDoDia({ dia, semana, sessoes, mes: m, sabia: sb, hoje })
   const proximos = blocos.filter((b) => b.hora && fim(b.hora, b.minutos) > agora && !b.feito)
     .sort((a, b) => a.hora!.localeCompare(b.hora!)).slice(0, 4)
-  const checklist: ItemDia[] = (c?.itens ?? []).filter((i) => i.data <= hoje)
-    .map((i) => ({ id: i.id, origem: i.origem, titulo: i.titulo, minutos: i.minutos })).slice(0, 6)
+  // Cabe numa tela: até 6 de hoje e 2 que ficaram de antes; rotina vencida não aparece.
+  const ck = (casa ?? null) as DadosChecklist | null
+  const checklist: DadosChecklist = { hoje: (ck?.hoje ?? []).slice(0, 6), pendentes: (ck?.pendentes ?? []).slice(0, 2), expiradas: 0 }
 
   const p = (painel ?? null) as Painel | null
   const pl = (plano ?? null) as PlanoSemana | null
@@ -101,7 +100,7 @@ export default async function Central() {
         <div className="central-orbe"><Falar variante="orbe" /><span className="small muted">Toque para falar</span></div>
         <section className="central-bloco" aria-label="Checklist diário">
           <span className="small muted">Checklist diário</span>
-          <Checklist itens={checklist} />
+          <Checklist dados={checklist} hoje={hoje} compacto />
         </section>
       </div>
       <nav className="central-apps" aria-label="Apps">
