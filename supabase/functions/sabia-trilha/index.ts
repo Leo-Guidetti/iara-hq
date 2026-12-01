@@ -9,6 +9,8 @@
 // Chamada pelo pg_cron (core_private.call_function) ou pelo app com { "force": true }.
 import { agoraSP, authenticate, CORS, DIAS, fecharRun, iniciarRun, json, perfis, sql } from './_shared/common.ts';
 import { HOBBY_SCHEMA, HOBBY_SYSTEM, MAX_TOKENS_HOBBY, montarPromptHobby, normalizarPlano } from './hobby-lib.ts';
+import { resumir } from './resumo.ts';
+import { responder, responderAbertas } from './duvida.ts';
 import { anthropic, anthropicJson, comBusca, extrairJson, geminiBusca, hasGemini, MODELS, normalizar, textOf } from './_shared/ai.ts';
 const FORMATOS = new Set([
   'artigo',
@@ -50,6 +52,16 @@ Deno.serve(async (req)=>{
   const caller = await authenticate(req);
   if (caller instanceof Response) return caller;
   const body = await req.json().catch(()=>({}));
+  // "Não entendi" (01/12): resposta escrita na hora, sem gerar trilha.
+  if (body.action === 'duvida') {
+    if (caller.kind !== 'user') return json(400, { error: 'só pelo app' });
+    try {
+      const resposta = await responder(caller.userId, Number(body.id));
+      return json(resposta ? 200 : 404, resposta ? { ok: true, resposta } : { error: 'Dúvida não encontrada ou já respondida.' });
+    } catch (e) {
+      return json(502, { error: 'A SabIA não conseguiu responder agora. Ela tenta de novo na próxima trilha.' });
+    }
+  }
   const lista = await perfis(caller);
   // @ts-ignore EdgeRuntime existe no runtime do Supabase
   EdgeRuntime.waitUntil(Promise.all(lista.map((p)=>gerar(p.user_id, p.config ?? {}, body.force === true))));
@@ -60,6 +72,7 @@ Deno.serve(async (req)=>{
 });
 async function gerar(userId, config, force) {
   await gerarTrilha(userId, config, force);
+  await responderAbertas(userId).catch(()=>{});
   // UX-17: no domingo, depois do recap, o plano de prática da semana de cada habilidade ativa (falha aqui não afeta a trilha).
   if (agoraSP().dow === 0) await gerarHobbies(userId, agoraSP().data);
 }
@@ -111,15 +124,18 @@ async function gerarTrilha(userId, config, force) {
   try {
     const ctx = await contexto(userId);
     const r = tipo === 'recap' ? await recap(run, ctx, data) : await curadoria(run, ctx, tipo, minutos, data, dow, String(config.contexto ?? ''));
+    // Resumo pocket de cada item (01/12): o Leo entende a notícia sem abrir o link. Falha aqui não derruba a trilha.
+    if (tipo !== 'recap') await resumir(run, r.itens, r.chamadas ?? new Map());
     const total = r.itens.reduce((s, i)=>s + i.minutos, 0);
     await sql.begin(async (tx)=>{
       if (existente) await tx`delete from sabia.trilhas where id = ${existente.id}`;
       const [t] = await tx`insert into sabia.trilhas (user_id, data, tipo, minutos_total, resumo, run_id)
         values (${userId}, ${data}, ${tipo}, ${total}, ${r.resumo ?? null}, ${run.id}) returning id`;
       for (const [i, it] of r.itens.entries()){
-        await tx`insert into sabia.itens (trilha_id, user_id, ordem, tema, titulo, fonte, url, formato, idioma, minutos, por_que, takeaway, corpo)
+        await tx`insert into sabia.itens (trilha_id, user_id, ordem, tema, titulo, fonte, url, formato, idioma, minutos, por_que, takeaway, corpo, resumo, resumo_fonte, fatos)
           values (${t.id}, ${userId}, ${i + 1}, ${it.tema}, ${it.titulo}, ${it.fonte ?? null}, ${it.url ?? null}, ${it.formato},
-            ${it.idioma === 'pt' || it.idioma === 'en' ? it.idioma : null}, ${it.minutos}, ${it.por_que ?? null}, ${it.takeaway ?? null}, ${it.corpo ?? null})`;
+            ${it.idioma === 'pt' || it.idioma === 'en' ? it.idioma : null}, ${it.minutos}, ${it.por_que ?? null}, ${it.takeaway ?? null}, ${it.corpo ?? null},
+            ${it.resumo ?? null}, ${it.resumo_fonte ?? null}, ${it.fatos ?? null})`;
       }
     });
     // Núcleo de itens (Etapa 2): um cartão por trilha na fila comum. Falha aqui não derruba a trilha.
@@ -168,18 +184,21 @@ async function gerarTrilha(userId, config, force) {
   }
 }
 async function contexto(userId) {
-  const [temas, fontes, recentes, semana, livros] = await Promise.all([
+  const [temas, fontes, recentes, semana, livros, duvidas] = await Promise.all([
     sql`select slug, nome, prioridade, peso::float, descricao from sabia.temas where ativo order by prioridade`,
     sql`select dominio, nome, tema, paywall, idioma, rss_url, coalesce(secundaria, false) as secundaria from sabia.fontes`,
     sql`select url, titulo, tema, fonte, reacao from sabia.itens where user_id = ${userId} and created_at > now() - interval '30 days'`,
     sql`select titulo, tema, status, reacao, takeaway from sabia.itens where user_id = ${userId} and created_at > now() - interval '7 days'`,
-    sql`select titulo, autor, status, pagina_atual, paginas from sabia.livros where user_id = ${userId}`
+    sql`select titulo, autor, status, pagina_atual, paginas from sabia.livros where user_id = ${userId}`,
+    sql`select coalesce(texto, 'explicar melhor') as texto, contexto from sabia.duvidas
+      where user_id = ${userId} and status <> 'cancelada' and created_at > now() - interval '14 days' order by created_at desc limit 8`
   ]);
   return {
     temas,
     fontes,
     semana,
     livros,
+    duvidas: duvidas.map((d)=>`${d.texto}${d.contexto ? ` (sobre: ${d.contexto})` : ''}`),
     urlsRecentes: new Set(recentes.map((i)=>i.url).filter(Boolean).map((u)=>normalizar(u))),
     gostou: recentes.filter((i)=>i.reacao === 1).map((i)=>`${i.titulo} (${i.fonte})`),
     naoGostou: recentes.filter((i)=>i.reacao === -1).map((i)=>`${i.titulo} (${i.fonte})`)
@@ -422,6 +441,7 @@ ${candTxt}
 ${pedido}
 Ele gostou de: ${ctx.gostou.slice(0, 10).join(' | ') || 'sem sinal ainda'}
 Ele não gostou de: ${ctx.naoGostou.slice(0, 10).join(' | ') || 'sem sinal ainda'}
+Dúvidas que ele marcou nos últimos dias (assuntos que ainda não domina; quando um candidato aprofundar um deles, prefira-o e diga isso no "por_que"): ${ctx.duvidas.join(' | ') || 'nenhuma'}
 
 Para cada item: "por_que" liga ao contexto do Leo em 1 frase; "takeaway" é a ideia central em 1 frase; "pilula" é uma pílula de conhecimento de 120–180 palavras (markdown com bullets): o contexto e os conceitos por trás do assunto, por que importa e o que observar. Use o resumo do candidato e conhecimento consolidado; não invente fatos, números ou citações do texto.
 Responda no formato JSON pedido, por exemplo:
@@ -475,7 +495,10 @@ Responda no formato JSON pedido, por exemplo:
     delete i.pilula;
   }
   if (itens.length < (tipo === 'deep_dive' ? 1 : 3)) throw new Error(`Poucos itens válidos (${itens.length})`);
+  // Chamada do feed/busca de cada URL: o resumo pocket usa quando a página não abre (paywall, bloqueio).
+  const chamadas = new Map(Object.values(porTema).flat().map((c)=>[c.url, c.resumo ?? '']));
   return {
+    chamadas,
     resumo: typeof saida.resumo === 'string' ? saida.resumo.slice(0, 4000) : null,
     tema_hot: tipo === 'deep_dive' && typeof saida.tema_hot === 'string' ? saida.tema_hot.slice(0, 60) : null,
     itens,
