@@ -1,4 +1,5 @@
-import { airton, airtonLink, brl, nomeMes, type Plano } from '@/lib/airton'
+import { airton, airtonLink, nomeMes, type Plano } from '@/lib/airton'
+import { Din } from '@/lib/din'
 
 export const dynamic = 'force-dynamic'
 
@@ -51,14 +52,14 @@ export default async function Gastos() {
         {ys.error ? <p className="small muted">Não consegui ler o histórico agora.</p> : (
           <>
             <div className="row between small" style={{ marginTop: 6 }}>
-              <span>{media != null ? `média ${brl(media)}` : ''}</span>
+              <span>{media != null ? <>média <Din v={media} /></> : ''}</span>
               {difPct != null && atual && <span style={{ color: difPct > 0 ? 'var(--alert)' : 'var(--progress)' }}>{nomeMes(atual)} deve fechar {difPct > 0 ? '+' : '−'}{Math.abs(difPct)}% vs. média</span>}
             </div>
             <div style={{ position: 'relative', height: 112, marginTop: 14 }}>
               {media != null && <div aria-hidden="true" style={{ position: 'absolute', left: 0, right: 0, bottom: `${(media / topo) * 100}%`, borderTop: '1px dashed var(--dim)' }} />}
               <div style={{ display: 'grid', gridTemplateColumns: `repeat(${meses.length || 1}, 1fr)`, gap: 10, alignItems: 'end', height: '100%' }}>
                 {meses.map((m) => (
-                  <div key={m.month} title={`${nomeMes(m.month, true)}: ${brl(Number(m.spend))}`} style={{ justifySelf: 'center', width: '100%', maxWidth: 34, height: `${Math.max(2, (Number(m.spend) / topo) * 100)}%`, borderRadius: 8, background: m.month === atual ? 'var(--progress)' : 'var(--surface-3)' }} />
+                  <div key={m.month} title={nomeMes(m.month, true)} style={{ justifySelf: 'center', width: '100%', maxWidth: 34, height: `${Math.max(2, (Number(m.spend) / topo) * 100)}%`, borderRadius: 8, background: m.month === atual ? 'var(--progress)' : 'var(--surface-3)' }} />
                 ))}
               </div>
             </div>
@@ -78,7 +79,7 @@ export default async function Gastos() {
               const passou = c.teto > 0 && Number(c.spent) > c.teto
               return (
                 <div key={c.id}>
-                  <div className="row between small"><span>{c.name}</span><span className="num" style={{ color: passou ? 'var(--alert)' : 'var(--muted)' }}>{brl(Number(c.spent))}{passou ? ' · passou' : c.teto ? ` de ${brl(c.teto)}` : ''}</span></div>
+                  <div className="row between small"><span>{c.name}</span><span className="num" style={{ color: passou ? 'var(--alert)' : 'var(--muted)' }}><Din v={Number(c.spent)} />{passou ? ' · passou' : c.teto ? <> de <Din v={c.teto} /></> : ''}</span></div>
                   <div className="barra" style={{ marginTop: 6 }} aria-hidden="true"><i style={{ width: `${c.teto ? Math.min(100, (Number(c.spent) / c.teto) * 100) : 100}%`, background: passou ? 'var(--alert)' : undefined }} /></div>
                 </div>
               )
@@ -94,7 +95,7 @@ export default async function Gastos() {
               <div key={t.id} className="row" style={{ gap: 12 }}>
                 <span className="muted" style={{ width: 48, flex: 'none' }}>{quando(t.date)}</span>
                 <span style={{ flex: 1, minWidth: 0 }}>{t.merchant || t.description} <span className="muted">· {t.category_name ?? 'sem categoria'}</span></span>
-                <span className="num">{brl(Number(t.spend))}</span>
+                <span className="num"><Din v={Number(t.spend)} /></span>
               </div>
             ))}
           </div>

@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { supabaseBrowser } from '@/lib/supabase/client'
+import { Din, oculta } from '@/lib/din'
 
 export type RevItem = {
   id: string; data: string; descricao: string | null; estabelecimento: string | null; valor: number; moeda: string | null
@@ -57,7 +58,7 @@ export function Revisao({ dados, erro, appAntigo }: { dados: RevisaoDados | null
         {cab}
         <span className="small muted num">{n} {n === 1 ? 'lançamento' : 'lançamentos'}</span>
       </div>
-      {fala && <p className="small" style={{ margin: 0, color: 'var(--progress)' }} role="status">✓ {fala}</p>}
+      {fala && <p className="small" style={{ margin: 0, color: 'var(--progress)' }} role="status">✓ {oculta(fala)}</p>}
       {aviso && <p className="small" style={{ margin: 0, color: 'var(--alert)' }} role="alert">{aviso}</p>}
       {lista.length ? (
         <div className="list small">
@@ -68,7 +69,7 @@ export function Revisao({ dados, erro, appAntigo }: { dados: RevisaoDados | null
                 <div className="row between">
                   <span><span className="muted num">{dm(it.data)}</span> · {nome(it)}<br />
                     <span className="muted">{it.conta ?? 'sem conta'} · {sug ?? 'sem categoria'}{it.precisa_voce ? ' · precisa de você' : ''}</span></span>
-                  <strong className="num">{it.valor < 0 ? '−' : ''}{brl(it.valor)}</strong>
+                  <strong className="num">{it.valor < 0 ? '−' : ''}<Din v={Math.abs(it.valor)} /></strong>
                 </div>
                 {trocando === it.id ? (
                   <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>

@@ -4,7 +4,7 @@ import { currentUser } from '@/lib/supabase/server'
 import { Tabs } from '@/components/Tabs'
 import { Logo } from '@/components/Logo'
 import { ABAS_HOJE } from '@/lib/apps'
-import { brl } from '@/lib/airton'
+import { Din } from '@/lib/din'
 import { adesaoParcial } from '@/lib/adesao'
 import { spDate } from '@/lib/dates'
 import { ddmm, diasEntre, type Painel, type PlanoSemana } from './tipos'
@@ -57,9 +57,9 @@ export default async function SemanaPage() {
       <section className="card" aria-label="Gasto da semana" data-app="airton">
         <div className="row between">
           <span className="row small muted" style={{ gap: 8 }}><Logo app="airton" tamanho={18} />Gasto</span>
-          <span className="num" style={{ fontSize: '1.5rem', fontWeight: 300 }}>{w ? brl(Number(w.spent ?? 0)) : '—'}</span>
+          <span className="num" style={{ fontSize: '1.5rem', fontWeight: 300 }}>{w ? <Din v={Number(w.spent ?? 0)} /> : '—'}</span>
         </div>
-        {w?.typical != null && <div className="small" style={{ color: 'var(--dim)', textAlign: 'right' }}>normal ~{brl(Number(w.typical) * 7)}</div>}
+        {w?.typical != null && <div className="small" style={{ color: 'var(--dim)', textAlign: 'right' }}>normal ~<Din v={Number(w.typical) * 7} /></div>}
       </section>
 
       <section className="card" aria-label="Plano da semana">
