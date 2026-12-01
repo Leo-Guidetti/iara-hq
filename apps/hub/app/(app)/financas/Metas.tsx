@@ -4,6 +4,7 @@ import { useRouter } from 'next/navigation'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { supabaseBrowser } from '@/lib/supabase/client'
 import { marcaIara } from '@/lib/tela'
+import { Din, oculta } from '@/lib/din'
 
 export type Meta = {
   id: string; name: string; kind: string | null; priority: number | null; target_amount: number; current_amount: number
@@ -60,12 +61,12 @@ export function MetasBloco({ dados, erro }: { dados: MetasStatus | null; erro: b
         {!form && <button className="chip" onClick={() => { setForm(vazio); setFala(null); setAviso(null) }}>+ Meta</button>}
       </div>
 
-      {fala && <p className="small" role="status" style={{ margin: 0 }}>{fala}</p>}
+      {fala && <p className="small" role="status" style={{ margin: 0 }}>{oculta(fala)}</p>}
       {aviso && <p className="error" role="alert">{aviso}</p>}
 
       {dados.conflito && (
         <div className="card alert" role="alert">
-          <p className="small" style={{ margin: 0 }}>As metas pedem {brl(dados.aporte_total)}/mês e sobra {brl(dados.poupanca_base)}: falta decidir qual cede.</p>
+          <p className="small" style={{ margin: 0 }}>As metas pedem <Din v={dados.aporte_total} />/mês e sobra <Din v={dados.poupanca_base} />: falta decidir qual cede.</p>
         </div>
       )}
 
@@ -86,9 +87,9 @@ export function MetasBloco({ dados, erro }: { dados: MetasStatus | null; erro: b
             </span>
           </div>
           <p className="small muted" style={{ margin: 0 }}>
-            {tipoNome(m.kind)} · faltam {brl(m.falta)} de {brl(m.target_amount)}{m.target_date ? ` · até ${mesAno(m.target_date)}` : ''} · <span style={{ color: m.ritmo === 'atrasada' ? 'var(--alert)' : undefined }}>{RITMO[m.ritmo]}</span>
+            {tipoNome(m.kind)} · faltam <Din v={m.falta} /> de <Din v={m.target_amount} />{m.target_date ? ` · até ${mesAno(m.target_date)}` : ''} · <span style={{ color: m.ritmo === 'atrasada' ? 'var(--alert)' : undefined }}>{RITMO[m.ritmo]}</span>
           </p>
-          {m.aporte_necessario != null && <p className="small" style={{ margin: 0 }}>Precisa de {brl(m.aporte_necessario)}/mês; você guarda {brl(dados.poupanca_base)}.</p>}
+          {m.aporte_necessario != null && <p className="small" style={{ margin: 0 }}>Precisa de <Din v={m.aporte_necessario} />/mês; você guarda <Din v={dados.poupanca_base} />.</p>}
           {cancelar?.id === m.id && (
             <div className="stack" style={{ gap: 8 }}>
               <p className="small" role="alert" style={{ margin: 0 }}>Cancelar a meta {m.name}? Ela some da lista, mas o histórico fica guardado.</p>
@@ -112,7 +113,7 @@ export function MetasBloco({ dados, erro }: { dados: MetasStatus | null; erro: b
             <input required inputMode="decimal" placeholder="Valor alvo (R$)" value={form.target} disabled={revisar} onChange={(e) => setForm({ ...form, target: e.target.value.replace(/[^\d.,]/g, '') })} aria-label="Valor alvo em reais" />
             <input inputMode="decimal" placeholder="Já tenho (R$)" value={form.current} disabled={revisar} onChange={(e) => setForm({ ...form, current: e.target.value.replace(/[^\d.,]/g, '') })} aria-label="Valor atual em reais" />
           </div>
-          {revisar && <p className="small" role="alert" style={{ margin: 0 }}><strong>{resumo}</strong></p>}
+          {revisar && <p className="small" role="alert" style={{ margin: 0 }}><strong>{oculta(resumo)}</strong></p>}
           <div className="grid2">
             <button className="btn" disabled={busy || !valido}>{busy ? 'Salvando…' : revisar ? 'Sim, salvar' : 'Revisar'}</button>
             <button type="button" className="btn ghost" onClick={revisar ? () => setRevisar(false) : fechar}>{revisar ? 'Voltar' : 'Cancelar'}</button>

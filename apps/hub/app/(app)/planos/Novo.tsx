@@ -6,6 +6,7 @@ import { supabaseBrowser } from '@/lib/supabase/client'
 import { callFunction } from '@/lib/functions'
 import { appDoAgent } from '@/components/SeuDia'
 import { ddmm } from '../semana/tipos'
+import { Din } from '@/lib/din'
 
 type MetaT = { id: number; horizonte: string; dono: string; titulo: string; medida?: unknown; prazo?: string | null; cadencia?: unknown; demanda?: unknown }
 type Resposta = { pergunta: string; resposta: string }
@@ -23,7 +24,6 @@ type Resp = {
 
 const DONO: Record<string, string> = { iara: 'IARA', claudia: 'ClaudIA', airton: 'AIrton', sabia: 'SabIA' }
 const HOR = [['longo', 'Longo prazo'], ['medio', 'Médio prazo'], ['curto', 'Curto prazo']] as const
-const brl = (v: number) => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })
 const txt = (v: unknown) => v == null ? '' : typeof v === 'string' ? v : typeof v === 'number' ? String(v) : JSON.stringify(v).replace(/[{}"]/g, '').replace(/,/g, ' · ')
 
 /** Confirmar/Descartar um rascunho (usado na lista e na prévia). */
@@ -121,8 +121,8 @@ function Rascunho({ r, onFala }: { r: Resp; onFala: (f: string) => void }) {
       )}
       {v && (
         <p className="small" style={{ margin: 0, color: v.cabe === false ? 'var(--alert)' : undefined }}>
-          {v.reais_mes_necessarios != null && `Precisa de ${brl(Number(v.reais_mes_necessarios))}/mês`}
-          {v.folga_mes != null && `; sobra ${brl(Number(v.folga_mes))}`}
+          {v.reais_mes_necessarios != null && <>Precisa de <Din v={Number(v.reais_mes_necessarios)} />/mês</>}
+          {v.folga_mes != null && <>; sobra <Din v={Number(v.folga_mes)} /></>}
           {v.cabe === false && ' — não cabe no orçamento de hoje.'}
         </p>
       )}

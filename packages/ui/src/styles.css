@@ -354,7 +354,7 @@ details.mais[open] > summary::after { transform: rotate(-135deg) translateY(-1px
 
 /* Hub da casa (iPad na parede, /central): uma tela sem rolar em paisagem; no iPhone empilha. */
 .central { min-height: 100dvh; padding: max(20px, env(safe-area-inset-top)) clamp(16px, 4vw, 56px) calc(24px + env(safe-area-inset-bottom)); display: grid; gap: clamp(16px, 2.5vh, 28px); align-content: start; position: relative; overflow-x: hidden; }
-.central-topo { position: absolute; top: max(16px, env(safe-area-inset-top)); right: clamp(16px, 4vw, 56px); z-index: 2; }
+.central-topo { display: flex; gap: 8px; align-items: center; position: absolute; top: max(16px, env(safe-area-inset-top)); right: clamp(16px, 4vw, 56px); z-index: 2; }
 .sol-ceu { position: relative; text-align: center; padding-top: 8px; }
 .sol-ceu::before { content: ''; position: absolute; inset: -40px -200px -20px; z-index: -1; opacity: .7; transition: background 2s;
   background: radial-gradient(60% 80% at 50% 0%, var(--ceu, transparent), transparent 75%); }
@@ -399,3 +399,10 @@ details.mais[open] > summary::after { transform: rotate(-135deg) translateY(-1px
 .modo-tela a { width: 34px; height: 30px; border-radius: 9px; display: grid; place-items: center; color: var(--muted); }
 .modo-tela a[aria-checked="true"] { background: var(--surface-3); color: var(--text); }
 @media (max-width: 767px) { .modo-tela { display: none; } }
+
+/* Modo privado (01/12): valores em reais trocados por "R$ ••••" enquanto o <html> tiver data-oculto. O tamanho do
+   marcador é fixo, para não entregar quantos dígitos o valor tem. Revelar: olho no topo (apps/hub/components/Olho.tsx). */
+.din { white-space: nowrap; }
+html[data-oculto] .din > span { display: none; }
+html[data-oculto] .din::before { content: "R$ ••••"; letter-spacing: .04em; }
+.olho[aria-pressed="true"] { color: var(--progress); }

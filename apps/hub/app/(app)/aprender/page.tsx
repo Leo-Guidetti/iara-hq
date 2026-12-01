@@ -3,10 +3,12 @@ import { currentUser } from '@/lib/supabase/server'
 import { Trilha, type ItemTrilha } from './Trilha'
 import { Md } from '@/lib/md'
 import { GerarTrilha } from './GerarTrilha'
+import { Mais } from '@/components/Mais'
+import { Duvida, Resposta, type DuvidaItem } from './Duvida'
 
 export const dynamic = 'force-dynamic'
 
-type Sabia = { trilha: { id: number; data: string; tipo: string; minutos: number; resumo: string | null; status: string; hoje: boolean } | null; itens: ItemTrilha[] } | null
+type Sabia = { trilha: { id: number; data: string; tipo: string; minutos: number; resumo: string | null; status: string; hoje: boolean } | null; itens: ItemTrilha[]; duvidas?: DuvidaItem[] } | null
 const TIPO: Record<string, string> = { diaria: 'Trilha do dia', deep_dive: 'Imersão do fim de semana', recap: 'Recap da semana', hobby: 'Hobby' }
 
 export default async function Aprender() {
@@ -31,7 +33,17 @@ export default async function Aprender() {
       {error && <div className="card alert"><p className="small">Não consegui carregar a trilha agora.</p></div>}
       {!error && !t?.hoje && <GerarTrilha />}
       {t?.resumo && <details className="mais"><summary>{t.tipo === 'deep_dive' ? 'Síntese do tema' : 'Fio condutor da trilha'}</summary><div className="small" style={{ marginTop: 6 }}><Md texto={t.resumo} /></div></details>}
-      <Trilha itens={s?.itens ?? []} />
+      <Trilha itens={s?.itens ?? []} duvidas={s?.duvidas ?? []} />
+      {!error && (() => {
+        const ids = new Set((s?.itens ?? []).map((i) => i.id))
+        const outras = (s?.duvidas ?? []).filter((d) => !d.item_id || !ids.has(d.item_id))
+        return (
+          <Mais rotulo={outras.length ? `Suas dúvidas (${outras.length})` : 'Perguntar à SabIA'}>
+            {outras.map((d) => <Resposta key={d.id} d={d} contexto />)}
+            <div className="chips"><Duvida /></div>
+          </Mais>
+        )
+      })()}
     </>
   )
 }
