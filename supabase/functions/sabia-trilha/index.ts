@@ -9,6 +9,7 @@
 // Chamada pelo pg_cron (core_private.call_function) ou pelo app com { "force": true }.
 import { agoraSP, authenticate, CORS, DIAS, fecharRun, iniciarRun, json, perfis, sql } from './_shared/common.ts';
 import { HOBBY_SCHEMA, HOBBY_SYSTEM, MAX_TOKENS_HOBBY, montarPromptHobby, normalizarPlano } from './hobby-lib.ts';
+import { resumir } from './resumo.ts';
 import { anthropic, anthropicJson, comBusca, extrairJson, geminiBusca, hasGemini, MODELS, normalizar, textOf } from './_shared/ai.ts';
 const FORMATOS = new Set([
   'artigo',
@@ -60,8 +61,24 @@ Deno.serve(async (req)=>{
 });
 async function gerar(userId, config, force) {
   await gerarTrilha(userId, config, force);
+  // Podcast do dia (01/12): sai logo depois da trilha. O cron sabia-podcast das 10:15 UTC é a rede de segurança.
+  await dispararPodcast(force);
   // UX-17: no domingo, depois do recap, o plano de prática da semana de cada habilidade ativa (falha aqui não afeta a trilha).
   if (agoraSP().dow === 0) await gerarHobbies(userId, agoraSP().data);
+}
+async function dispararPodcast(force) {
+  try {
+    const [k] = await sql`select value #>> '{}' as v from core_private.kv where key = 'cron_secret'`;
+    if (!k?.v) return;
+    await fetch(`${Deno.env.get('SUPABASE_URL')}/functions/v1/sabia-podcast`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'x-iara-cron': k.v },
+      body: JSON.stringify({ action: 'gerar', force: force === true }),
+      signal: AbortSignal.timeout(15000)
+    });
+  } catch (e) {
+    console.warn(`[sabia] não consegui chamar o podcast: ${String(e).slice(0, 160)}`);
+  }
 }
 /** Plano de prática da semana: 1 chamada `fast` (Haiku, effort low, structured outputs) por habilidade ativa ainda sem plano
  *  (até 4). Idempotente por usuário/semana/habilidade: hobby_pendentes só devolve quem não tem item na trilha 'hobby' do dia.
@@ -111,15 +128,18 @@ async function gerarTrilha(userId, config, force) {
   try {
     const ctx = await contexto(userId);
     const r = tipo === 'recap' ? await recap(run, ctx, data) : await curadoria(run, ctx, tipo, minutos, data, dow, String(config.contexto ?? ''));
+    // Resumo pocket de cada item (01/12): o Leo entende a notícia sem abrir o link. Falha aqui não derruba a trilha.
+    if (tipo !== 'recap') await resumir(run, r.itens, r.chamadas ?? new Map());
     const total = r.itens.reduce((s, i)=>s + i.minutos, 0);
     await sql.begin(async (tx)=>{
       if (existente) await tx`delete from sabia.trilhas where id = ${existente.id}`;
       const [t] = await tx`insert into sabia.trilhas (user_id, data, tipo, minutos_total, resumo, run_id)
         values (${userId}, ${data}, ${tipo}, ${total}, ${r.resumo ?? null}, ${run.id}) returning id`;
       for (const [i, it] of r.itens.entries()){
-        await tx`insert into sabia.itens (trilha_id, user_id, ordem, tema, titulo, fonte, url, formato, idioma, minutos, por_que, takeaway, corpo)
+        await tx`insert into sabia.itens (trilha_id, user_id, ordem, tema, titulo, fonte, url, formato, idioma, minutos, por_que, takeaway, corpo, resumo, resumo_fonte, fatos)
           values (${t.id}, ${userId}, ${i + 1}, ${it.tema}, ${it.titulo}, ${it.fonte ?? null}, ${it.url ?? null}, ${it.formato},
-            ${it.idioma === 'pt' || it.idioma === 'en' ? it.idioma : null}, ${it.minutos}, ${it.por_que ?? null}, ${it.takeaway ?? null}, ${it.corpo ?? null})`;
+            ${it.idioma === 'pt' || it.idioma === 'en' ? it.idioma : null}, ${it.minutos}, ${it.por_que ?? null}, ${it.takeaway ?? null}, ${it.corpo ?? null},
+            ${it.resumo ?? null}, ${it.resumo_fonte ?? null}, ${it.fatos ?? null})`;
       }
     });
     // Núcleo de itens (Etapa 2): um cartão por trilha na fila comum. Falha aqui não derruba a trilha.
@@ -475,7 +495,10 @@ Responda no formato JSON pedido, por exemplo:
     delete i.pilula;
   }
   if (itens.length < (tipo === 'deep_dive' ? 1 : 3)) throw new Error(`Poucos itens válidos (${itens.length})`);
+  // Chamada do feed/busca de cada URL: o resumo pocket usa quando a página não abre (paywall, bloqueio).
+  const chamadas = new Map(Object.values(porTema).flat().map((c)=>[c.url, c.resumo ?? '']));
   return {
+    chamadas,
     resumo: typeof saida.resumo === 'string' ? saida.resumo.slice(0, 4000) : null,
     tema_hot: tipo === 'deep_dive' && typeof saida.tema_hot === 'string' ? saida.tema_hot.slice(0, 60) : null,
     itens,
