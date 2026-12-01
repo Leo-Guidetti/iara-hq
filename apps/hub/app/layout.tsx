@@ -21,9 +21,10 @@ export const viewport: Viewport = {
 // Aplica o tema salvo antes da primeira pintura (sem piscar).
 const TEMA = "try{var t=localStorage.getItem('tema');if(t==='light'||t==='dark')document.documentElement.dataset.theme=t}catch(e){}"
 
+// data-oculto: o modo privado liga sempre que o app abre (components/Olho.tsx).
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="pt-BR" suppressHydrationWarning>
+    <html lang="pt-BR" data-oculto="" suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: TEMA }} />
         <link rel="preconnect" href="https://fonts.googleapis.com" />

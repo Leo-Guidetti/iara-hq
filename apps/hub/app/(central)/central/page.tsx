@@ -2,7 +2,7 @@ import Link from 'next/link'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { currentUser } from '@/lib/supabase/server'
 import { spDate } from '@/lib/dates'
-import { brl } from '@/lib/airton'
+import { Din, oculta } from '@/lib/din'
 import { adesaoParcial } from '@/lib/adesao'
 import { agoraSP, blocosDoDia } from '@/lib/dia'
 import type { LogoKey } from '@/lib/apps'
@@ -10,6 +10,7 @@ import { Logo } from '@/components/Logo'
 import { Sol } from '@/components/Sol'
 import { Falar } from '@/components/Falar'
 import { ModoTela } from '@/components/ModoTela'
+import { Olho } from '@/components/Olho'
 import { Checklist, type ItemDia } from '../../(app)/hoje/Checklist'
 import type { Painel, PlanoSemana } from '../../(app)/semana/tipos'
 
@@ -23,7 +24,7 @@ async function seguro<T>(p: PromiseLike<{ data: T | null; error: unknown }>): Pr
 type Casa = { itens: { id: number; origem: string; titulo: string; data: string; minutos: number | null }[] } | null
 type Sabia = { trilha: { minutos: number; hoje: boolean } | null; itens: { titulo: string; minutos: number; status: string }[] } | null
 type Tarefa = { titulo: string; data: string; status: string }
-type Cartao = { app: LogoKey; href: string; nome: string; titulo: string; valor?: string; detalhe?: string; barra?: number }
+type Cartao = { app: LogoKey; href: string; nome: string; titulo: string; valor?: React.ReactNode; detalhe?: React.ReactNode; barra?: number }
 
 const fim = (hora: string, min: number | null | undefined) => {
   const [h, m] = hora.split(':').map(Number)
@@ -74,7 +75,7 @@ export default async function Central() {
     { app: 'claudia', href: '/saude', nome: 'Saúde', titulo: `Adesão${adesao && adesao.dias < 7 ? ' · parcial' : ''}`,
       valor: adesao ? `${adesao.nota}` : '—', barra: adesao ? adesao.nota / 100 : undefined },
     { app: 'airton', href: '/financas', nome: 'Finanças', titulo: 'Saldo projetado',
-      valor: m?.available != null ? brl(Number(m.available)) : '—', detalhe: m?.spentTotal != null ? `gasto ${brl(Number(m.spentTotal))}` : undefined },
+      valor: m?.available != null ? <Din v={Number(m.available)} /> : '—', detalhe: m?.spentTotal != null ? <>gasto <Din v={Number(m.spentTotal)} /></> : undefined },
     { app: 'sabia', href: '/aprender', nome: 'Conhecimento', titulo: 'Trilha do dia',
       valor: faltam ? (faltam.length ? `${faltam.reduce((n, i) => n + i.minutos, 0)} min` : '✓') : undefined,
       detalhe: faltam ? (faltam.length ? `${faltam.length} ${faltam.length === 1 ? 'item' : 'itens'}` : 'concluída') : 'sem trilha hoje' },
@@ -84,7 +85,7 @@ export default async function Central() {
 
   return (
     <div className="central">
-      <div className="central-topo"><ModoTela atual="casa" /></div>
+      <div className="central-topo"><Olho /><ModoTela atual="casa" /></div>
       <Sol />
       <div className="central-meio">
         <section className="central-bloco" aria-label="Próximos na agenda">
@@ -92,7 +93,7 @@ export default async function Central() {
           {proximos.length ? (
             <ol className="central-agenda">
               {proximos.map((b, i) => (
-                <li key={i}><span className="num">{b.hora}</span><span>{b.texto}</span>{b.app !== 'hq' && <Logo app={b.app as LogoKey} tamanho={20} />}</li>
+                <li key={i}><span className="num">{b.hora}</span><span>{oculta(b.texto)}</span>{b.app !== 'hq' && <Logo app={b.app as LogoKey} tamanho={20} />}</li>
               ))}
             </ol>
           ) : <p className="small muted" style={{ margin: '10px 0 0' }}>Nada mais com hora marcada hoje.</p>}
