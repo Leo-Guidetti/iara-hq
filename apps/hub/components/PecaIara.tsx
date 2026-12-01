@@ -1,13 +1,14 @@
 'use client'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { callFunction } from '@/lib/functions'
 import { supabaseBrowser } from '@/lib/supabase/client'
 import { minutosAte, useAgora } from '@/lib/useAgora'
-import { useDitado } from '@/lib/useDitado'
+import { construtor, useDitado } from '@/lib/useDitado'
 import { lerTela } from '@/lib/tela'
 import { destravarVoz, falar, pararVoz, temVoz } from './Ouvir'
+import { Cerebro } from './Cerebro'
 import { oculta } from '@/lib/din'
 
 type Pendente = { tipo: 'pergunta' | 'confirmacao'; pergunta?: string; opcoes?: string[]; acao_id?: number; expira_em?: string } | null
@@ -24,11 +25,17 @@ type Turno = { texto: string; fala: string; erro?: boolean }
 type Estado = 'parado' | 'ouvindo' | 'pensando' | 'falando'
 
 const ROTULO: Record<Estado, { texto: string; acao: string }> = {
-  parado: { texto: 'Toque no orbe e fale', acao: 'Falar com a IARA' },
+  parado: { texto: 'Toque e fale. Eu continuo ouvindo depois de responder.', acao: 'Falar com a IARA' },
   ouvindo: { texto: 'Ouvindo…', acao: 'Parar de ouvir' },
   pensando: { texto: 'Pensando…', acao: 'Pensando' },
   falando: { texto: 'Toque para interromper', acao: 'Interromper' },
 }
+
+/** Frases que encerram a conversa por voz (respondidas aqui, sem IA). */
+const ENCERRA = /^(?:(?:ok|tá|ta|beleza|certo)[\s,]+)?(?:obrigad[oa]|valeu|brigad[oa]|só isso|e só|é só|nada|nada não|não,? obrigad[oa]|tchau|até mais|pode parar|para|pare|chega|deixa|deixa pra lá|esquece)[\s.!,]*(?:iara)?[\s.!]*$/i
+export const encerraConversa = (t: string) => ENCERRA.test(t.trim())
+/** Turnos que a conversa mostra na tela (a IARA lembra 30 min de turnos no servidor). */
+const TURNOS_NA_TELA = 6
 
 const MSG: Record<number, string> = {
   400: 'Não entendi o pedido. Reescreva em outras palavras.',
@@ -38,7 +45,7 @@ const MSG: Record<number, string> = {
 }
 
 /** Falar com a IARA: canal único de comando em linguagem natural (UX-23). Voz primeiro, pelo orbe (protótipo de 23/11); texto em "Digitar". */
-export function PecaIara({ texto: comecarNoTexto = false }: { texto?: boolean } = {}) {
+export function PecaIara({ texto: comecarNoTexto = false, inicial = null, aoChamado = false }: { texto?: boolean; inicial?: string | null; aoChamado?: boolean } = {}) {
   const router = useRouter()
   const ditado = useDitado()
   const [texto, setTexto] = useState('')
@@ -46,7 +53,10 @@ export function PecaIara({ texto: comecarNoTexto = false }: { texto?: boolean } 
   const [historico, setHistorico] = useState<Turno[]>([])
   const [falando, setFalando] = useState(false)
   const [digitar, setDigitar] = useState(comecarNoTexto)
-  useEffect(() => () => pararVoz(), [])
+  // Conversa por voz: depois de responder, a IARA volta a ouvir sozinha até o Leo ficar quieto, agradecer ou tocar no orbe.
+  const conversa = useRef(false)
+  const [aguardando, setAguardando] = useState(false)
+  useEffect(() => () => { conversa.current = false; pararVoz() }, [])
   const [pendente, setPendente] = useState<Pendente>(null)
   const [desfazer, setDesfazer] = useState<Desfazer>(null)
   const [retorno, setRetorno] = useState<{ fala: string; erro: boolean } | null>(null)
@@ -67,31 +77,58 @@ export function PecaIara({ texto: comecarNoTexto = false }: { texto?: boolean } 
   /** Atualiza a tela depois de uma ação: as telas leem os dados no servidor, então o refresh basta (sem recarregar). */
   const atualizar = () => router.refresh()
 
+  function ouvirDeNovo() {
+    if (!conversa.current || !construtor()) { conversa.current = false; return }
+    ditado.iniciar((t) => enviar(t, true), () => { conversa.current = false; setAguardando(true) }, true)
+  }
+
   async function enviar(t: string, porVoz = false) {
     const msg = t.trim()
     if (!msg || busy) return
     pararVoz()
+    setAguardando(false)
+    if (porVoz && encerraConversa(msg)) {
+      conversa.current = false
+      setHistorico((h) => [...h, { texto: msg, fala: 'Combinado. É só me chamar.' }].slice(-TURNOS_NA_TELA))
+      if (temVoz()) { setFalando(true); falar('Combinado. É só me chamar.', () => setFalando(false)) }
+      return
+    }
     setBusy(true)
     setPendente(null)
     setRetorno(null)
     let turno: Turno
     try {
       // UX-23: a rota e os itens marcados na tela vão junto, para "essa meta" / "o segundo" acharem o id certo.
-      const r = await callFunction<Resp>('iara-comando', { texto: msg, canal: 'hub', contexto_tela: lerTela() })
+      // Por voz vai no canal 'voz': resposta curta para ouvir e o AIrton no modo de voz. A tela segue junto nos dois.
+      const r = await callFunction<Resp>('iara-comando', { texto: msg, canal: porVoz ? 'voz' : 'hub', contexto_tela: lerTela() })
       turno = { texto: msg, fala: r.fala || 'Pronto.', erro: r.tela?.executou === false }
       setPendente(r.pendente ?? null)
       setDesfazer(r.desfazer ?? null)
       setTexto('')
       if (r.tela?.executou === true) atualizar()
-      if (porVoz && temVoz()) { setFalando(true); falar(turno.fala, () => setFalando(false)) }
     } catch (e) {
       const m = (e as Error).message || ''
       const cod = Number(/^Erro (\d{3})$/.exec(m)?.[1])
       turno = { texto: msg, fala: MSG[cod] ?? (m || 'Não consegui agora. Tente de novo.'), erro: true }
     }
-    setHistorico((h) => [...h, turno].slice(-1))
+    setHistorico((h) => [...h, turno].slice(-TURNOS_NA_TELA))
     setBusy(false)
+    if (porVoz && temVoz()) {
+      setFalando(true)
+      falar(turno.fala, () => { setFalando(false); ouvirDeNovo() })
+    } else if (porVoz) ouvirDeNovo()
   }
+
+  // Chamada pelo nome (Hub da casa): o pedido já veio junto ("IARA, ...") ou a conversa abre ouvindo.
+  const chamado = useRef(false)
+  useEffect(() => {
+    if (chamado.current || !aoChamado) return
+    chamado.current = true
+    conversa.current = true
+    if (inicial?.trim()) enviar(inicial, true)
+    else ouvirDeNovo()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [aoChamado, inicial])
 
   const atual = historico[historico.length - 1]
   const opcoes = pendente?.tipo === 'confirmacao' ? ['Sim', 'Não'] : (pendente?.opcoes ?? []).slice(0, 3)
@@ -99,25 +136,37 @@ export function PecaIara({ texto: comecarNoTexto = false }: { texto?: boolean } 
   const mostrarTexto = digitar || !ditado.suportado
 
   function tocarOrbe() {
-    if (ditado.ouvindo) { ditado.parar(); return }
-    if (falando) { pararVoz(); setFalando(false); return }
+    // Toque durante a conversa encerra: para de ouvir ou corta a fala e não volta a ouvir.
+    if (ditado.ouvindo) { conversa.current = false; ditado.parar(); return }
+    if (falando) { conversa.current = false; pararVoz(); setFalando(false); return }
     if (busy || !ditado.suportado) return
-    pararVoz(); destravarVoz(); ditado.iniciar((t) => enviar(t, true))
+    conversa.current = true
+    setAguardando(false)
+    pararVoz(); destravarVoz(); ditado.iniciar((t) => enviar(t, true), () => { conversa.current = false })
   }
 
   return (
     <section className="stack peca" style={{ gap: 14 }} aria-label="Falar com a IARA">
       <button type="button" className={`orbe ${estado}`} onClick={tocarOrbe} disabled={!ditado.suportado || (busy && !ditado.ouvindo)}
         aria-label={ROTULO[estado].acao} aria-pressed={ditado.ouvindo}>
-        <span className="onda" /><span className="onda o2" /><span className="onda o3" />
-        <span className="anel-giro" />
-        <span className="nucleo" />
+        <Cerebro estado={estado} />
       </button>
       <p className="small muted" style={{ margin: 0, textAlign: 'center' }} aria-live="polite">
-        {ditado.ouvindo && ditado.parcial ? ditado.parcial : ditado.suportado ? ROTULO[estado].texto : 'Escreva seu pedido.'}
+        {ditado.ouvindo && ditado.parcial ? ditado.parcial
+          : !ditado.suportado ? 'Escreva seu pedido.'
+          : estado === 'parado' && aguardando ? 'Toque no orbe para responder.'
+          : estado === 'parado' && historico.length ? 'Toque para continuar a conversa.'
+          : ROTULO[estado].texto}
       </p>
       {ditado.erro && <p className="error small" style={{ margin: 0, textAlign: 'center' }} aria-live="polite">{ditado.erro}</p>}
 
+      {historico.length > 1 && (
+        <ol className="conversa" aria-label="Conversa">
+          {historico.slice(0, -1).map((t, i) => (
+            <li key={i}><p className="small muted">“{t.texto}”</p><p className={t.erro ? 'error small' : 'small'}>{oculta(t.fala)}</p></li>
+          ))}
+        </ol>
+      )}
       {!busy && atual && (
         <div className="stack" style={{ gap: 8 }} aria-live="polite">
           <p className="small muted" style={{ margin: 0 }}>“{atual.texto}”</p>
@@ -129,7 +178,7 @@ export function PecaIara({ texto: comecarNoTexto = false }: { texto?: boolean } 
           {opcoes.length > 0 && (
             <div className="row" style={{ flexWrap: 'wrap' }}>
               {opcoes.map((o) => (
-                <button key={o} className="btn ghost" onClick={() => enviar(o === 'Sim' ? 'sim' : o === 'Não' && pendente?.tipo === 'confirmacao' ? 'não' : o)}>{o}</button>
+                <button key={o} className="btn ghost" onClick={() => { conversa.current = false; ditado.parar(); enviar(o === 'Sim' ? 'sim' : o === 'Não' && pendente?.tipo === 'confirmacao' ? 'não' : o) }}>{o}</button>
               ))}
             </div>
           )}
@@ -151,7 +200,7 @@ export function PecaIara({ texto: comecarNoTexto = false }: { texto?: boolean } 
         </form>
       ) : (
         <div className="row" style={{ justifyContent: 'center' }}>
-          <button type="button" className="chip" onClick={() => { ditado.parar(); setDigitar(true) }}>Digitar</button>
+          <button type="button" className="chip" onClick={() => { conversa.current = false; ditado.parar(); setDigitar(true) }}>Digitar</button>
         </div>
       )}
     </section>

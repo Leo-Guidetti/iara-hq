@@ -49,7 +49,7 @@ Execução autônoma de 17/11: 21 de 22 itens em produção, 1 pulado, nenhum pa
 | 4 | UX-23 Microfone dentro do hub | feito (23/11) | #61 |
 | 4 | UX-24 Editar 100% dos planos por voz | feito (23/11) | #62 |
 | 4 | UX-25 Atalho "IARA" no iPhone/Watch + resposta por push | feito (23/11) | #63 |
-| 4 | UX-26 iPad central com "Ei IARA" (Picovoice) | planejado; espera `.ppn` e `PICOVOICE_ACCESS_KEY` | — |
+| 4 | UX-26 iPad central com "Ei IARA" (Picovoice) | planejado; espera `.ppn` e `PICOVOICE_ACCESS_KEY`. Ponte no ar em 01/12: escuta pelo reconhecimento do navegador (chip "Chamar pelo nome" no Hub da casa) | — |
 | 4 | UX-21 Voz natural em tempo real (protótipo Gemini Live × OpenAI Realtime) | planejado; espera chaves de voz e teto | — |
 
 Guia de testes de todos os itens (configuração, casos de uso, passo a passo, pontos de atenção, consultas e prints): `docs/ux-audit/guia-testes.md`.

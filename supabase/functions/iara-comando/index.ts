@@ -24,6 +24,9 @@ import { autenticarToken, chamadaRpc, extrairToken, querTexto } from './acesso-l
 import { corpoFn, FALA_AIRTON_PUSH, lerTela, processar, ROTA_SCHEMA, SO_LEITURA, type Acoes, type EstadoPush, type AcaoInfo, type Contexto, type Destino, type Intencao, type Turno } from './comando-lib.ts';
 
 const CANAIS = ['hub', 'atalho', 'voz'];
+/** 01/12: 400 cortava a resposta (o Haiku 5.5 pensa antes do JSON, e o pensamento conta aqui): 2 de 3 comandos de 23–25/11
+ *  falharam com "Resposta cortada no max_tokens", incluindo a resposta a uma pergunta da própria IARA. Só se paga o que usar. */
+const ROTA_MAX_TOKENS = 2000;
 const MSG_FN_TOKEN = 'Isso eu respondo pelo app por enquanto.';
 /** Resposta no contrato { fala, tela, pendente }; texto puro (a Siri fala o corpo) quando `txt`. */
 const responder = (status: number, o: Record<string, any>, txt: boolean) => txt
@@ -128,7 +131,7 @@ Deno.serve(async (req) => {
       },
     };
     const rotear = (system: string, usuario: string) => anthropicJson({
-      model: MODELS.fast, max_tokens: 400,
+      model: MODELS.fast, max_tokens: ROTA_MAX_TOKENS,
       system: [{ type: 'text', text: system, cache_control: { type: 'ephemeral' } }],
       output_config: { effort: 'low', format: { type: 'json_schema', schema: ROTA_SCHEMA } },
       messages: [{ role: 'user', content: usuario }],
