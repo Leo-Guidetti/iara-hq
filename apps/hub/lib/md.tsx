@@ -1,9 +1,10 @@
 import { Fragment } from 'react'
+import { oculta } from '@/lib/din'
 
 /** Markdown mínimo (briefing, pílulas da SabIA): parágrafos, bullets, **negrito** e [links](https://…).
- *  Sem HTML do modelo; link só com https. */
+ *  Sem HTML do modelo; link só com https. Valores em R$ somem no modo privado (lib/din.tsx). */
 function negrito(t: string, k: string) {
-  return t.split(/(\*\*[^*]+\*\*)/g).map((p, i) => p.startsWith('**') && p.endsWith('**') ? <strong key={`${k}${i}`}>{p.slice(2, -2)}</strong> : <Fragment key={`${k}${i}`}>{p}</Fragment>)
+  return t.split(/(\*\*[^*]+\*\*)/g).map((p, i) => p.startsWith('**') && p.endsWith('**') ? <strong key={`${k}${i}`}>{oculta(p.slice(2, -2))}</strong> : <Fragment key={`${k}${i}`}>{oculta(p)}</Fragment>)
 }
 function inline(t: string) {
   return t.split(/(\[[^\]]+\]\(https:\/\/[^)\s]+\))/g).map((p, i) => {
