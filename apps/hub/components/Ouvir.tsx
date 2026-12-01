@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState } from 'react'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { supabaseBrowser } from '@/lib/supabase/client'
+import { pulsar } from './Cerebro'
 
 const sb = () => supabaseBrowser() as unknown as SupabaseClient
 
@@ -49,8 +50,16 @@ export function falar(texto: string, aoFim?: () => void) {
   u.lang = 'pt-BR'
   const v = melhorVoz(ss.getVoices())
   if (v) { u.voice = v; u.lang = v.lang }
-  u.onend = () => aoFim?.()
-  u.onerror = () => aoFim?.()
+  // O orbe pulsa a cada palavra dita; sem onboundary (algumas vozes do iOS), um pulso no começo basta.
+  u.onstart = () => pulsar(0.8)
+  u.onboundary = (e) => { if (e.name !== 'sentence') pulsar(0.5) }
+  // O Safari às vezes não dispara onend: um teto pelo tamanho do texto garante que a conversa siga.
+  let feito = false
+  const palavras = texto.trim().split(/\s+/).length
+  const teto = setTimeout(() => fim(), 3000 + palavras * 600)
+  function fim() { if (feito) return; feito = true; clearTimeout(teto); aoFim?.() }
+  u.onend = fim
+  u.onerror = fim
   ss.cancel()
   ss.speak(u)
 }
