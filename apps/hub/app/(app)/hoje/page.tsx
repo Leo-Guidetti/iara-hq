@@ -182,9 +182,9 @@ export default async function Hoje({ searchParams }: { searchParams: Promise<{ p
             </div>
             {briefing?.texto ? (
               <>
-                <Md texto={briefing.texto.split('\n').slice(0, 3).join('\n')} />
+                <Md privado texto={briefing.texto.split('\n').slice(0, 3).join('\n')} />
                 {briefing.texto.split('\n').length > 3 && (
-                  <details className="brief"><summary>Ver o briefing inteiro</summary><Md texto={briefing.texto.split('\n').slice(3).join('\n')} /></details>
+                  <details className="brief"><summary>Ver o briefing inteiro</summary><Md privado texto={briefing.texto.split('\n').slice(3).join('\n')} /></details>
                 )}
               </>
             ) : <p className="small muted" style={{ margin: '6px 0 0' }}>O briefing sai todo dia às 07:00.</p>}
