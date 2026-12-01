@@ -43,7 +43,7 @@ export default async function PlanejarSemana() {
             {planoDaSemana.critica && (
               <section className="card alert stack" style={{ gap: 6 }}>
                 <span className="small" style={{ color: 'var(--alert)' }}>Crítica da IARA</span>
-                <Md texto={planoDaSemana.critica} />
+                <Md privado texto={planoDaSemana.critica} />
               </section>
             )}
             <section className="card ai">
@@ -51,7 +51,7 @@ export default async function PlanejarSemana() {
                 <span className="small" style={{ color: 'var(--ai)' }}>Sugestão da IARA</span>
                 <span className="small" style={{ color: planoDaSemana.status === 'confirmado' ? 'var(--accent)' : 'var(--dim)' }}>{planoDaSemana.status === 'confirmado' ? 'confirmado' : 'rascunho'}</span>
               </div>
-              {planoDaSemana.resumo && <Md texto={planoDaSemana.resumo} />}
+              {planoDaSemana.resumo && <Md privado texto={planoDaSemana.resumo} />}
             </section>
             <Plano plano={planoDaSemana} fixos={painel.fixos} dias={dias} />
           </div>
