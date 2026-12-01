@@ -8,6 +8,7 @@ import { minutosAte, useAgora } from '@/lib/useAgora'
 import { Revisar } from './Revisar'
 import { DIA_CURTO, ddmm, diaSemana, nomeDia, type Fixo, type ItemSemana, type PlanoSemana } from './tipos'
 import { marcaIara } from '@/lib/tela'
+import { oculta } from '@/lib/din'
 
 export type { PlanoSemana } from './tipos'
 
@@ -138,7 +139,7 @@ export function Plano({ plano, fixos, dias }: { plano: PlanoSemana; fixos: Fixo[
                     <span className="h">{l.i.hora ?? '—'}</span>
                     <span className="t">
                       <strong>{l.i.titulo}</strong>
-                      <small>{[AREA[l.i.area].nome, l.i.minutos ? `${l.i.minutos} min` : null, l.i.valor != null ? brl(Number(l.i.valor)) : null].filter(Boolean).join(' · ')}</small>
+                      <small>{oculta([AREA[l.i.area].nome, l.i.minutos ? `${l.i.minutos} min` : null, l.i.valor != null ? brl(Number(l.i.valor)) : null].filter(Boolean).join(' · '))}</small>
                       {(l.i.plano || l.i.editado) && <span className="row" style={{ gap: 6 }}>{l.i.plano && <span className="tag">{l.i.plano}</span>}{l.i.editado && <span className="small muted">ajustado por você</span>}</span>}
                       {l.i.status === 'feito' && <span className="feito">✓ feito</span>}
                       {l.i.detalhe && <span className="d">{l.i.detalhe}</span>}

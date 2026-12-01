@@ -8,6 +8,7 @@ import { minutosAte, useAgora } from '@/lib/useAgora'
 import { useDitado } from '@/lib/useDitado'
 import { lerTela } from '@/lib/tela'
 import { destravarVoz, falar, pararVoz, temVoz } from './Ouvir'
+import { oculta } from '@/lib/din'
 
 type Pendente = { tipo: 'pergunta' | 'confirmacao'; pergunta?: string; opcoes?: string[]; acao_id?: number; expira_em?: string } | null
 type Desfazer = { acao_id: number; ate: string } | null
@@ -120,8 +121,8 @@ export function PecaIara({ texto: comecarNoTexto = false }: { texto?: boolean } 
       {!busy && atual && (
         <div className="stack" style={{ gap: 8 }} aria-live="polite">
           <p className="small muted" style={{ margin: 0 }}>“{atual.texto}”</p>
-          <p className={atual.erro ? 'error' : 'fala'} style={{ margin: 0 }}>{atual.fala}</p>
-          {pendente?.pergunta && <p className="small" style={{ margin: 0 }}>{pendente.pergunta}</p>}
+          <p className={atual.erro ? 'error' : 'fala'} style={{ margin: 0 }}>{oculta(atual.fala)}</p>
+          {pendente?.pergunta && <p className="small" style={{ margin: 0 }}>{oculta(pendente.pergunta)}</p>}
           {pendente?.tipo === 'confirmacao' && (
             <p className="small muted" style={{ margin: 0 }}>{pendente.expira_em ? `Vale por ${minutosAte(pendente.expira_em, agora)} min.` : 'Vale por 10 min.'}</p>
           )}
@@ -140,7 +141,7 @@ export function PecaIara({ texto: comecarNoTexto = false }: { texto?: boolean } 
           <span className="small muted">vale por {minutosAte(desfazer!.ate, agora)} min</span>
         </div>
       )}
-      {!busy && retorno && <p className={retorno.erro ? 'error small' : 'small'} style={{ margin: 0 }} aria-live="polite">{retorno.fala}</p>}
+      {!busy && retorno && <p className={retorno.erro ? 'error small' : 'small'} style={{ margin: 0 }} aria-live="polite">{oculta(retorno.fala)}</p>}
 
       {mostrarTexto ? (
         <form className="row" onSubmit={(e) => { e.preventDefault(); enviar(texto) }}>

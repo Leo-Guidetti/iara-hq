@@ -1,4 +1,5 @@
-import { airton, airtonLink, brl, nomeMes, type Plano } from '@/lib/airton'
+import { airton, airtonLink, nomeMes, type Plano } from '@/lib/airton'
+import { Din } from '@/lib/din'
 
 export const dynamic = 'force-dynamic'
 
@@ -30,7 +31,7 @@ export default async function Financas() {
       ) : (
         <section aria-label="Mês" className="card">
           <p className="small muted" style={{ margin: 0 }}>Gasto em {p.month ? nomeMes(p.month, true) : 'este mês'}</p>
-          <div className="kpi num" style={{ margin: '4px 0 12px' }}>{brl(gasto)}</div>
+          <div className="kpi num" style={{ margin: '4px 0 12px' }}><Din v={gasto} /></div>
           {pct != null && <div className="barra" aria-hidden="true"><i style={{ width: `${Math.min(100, pct)}%`, background: pct > 100 ? 'var(--alert)' : undefined }} /></div>}
           <div className="row between small muted" style={{ marginTop: 8 }}>
             <span>{pct != null ? `${pct}% das entradas previstas` : ''}</span>
@@ -38,7 +39,7 @@ export default async function Financas() {
           </div>
           <div className="row between" style={{ marginTop: 14, paddingTop: 12, borderTop: '1px solid var(--line)' }}>
             <span className="small muted">Saldo projetado em {fim}</span>
-            <strong className="num" style={{ color: saldo < 0 ? 'var(--alert)' : undefined }}>{brl(saldo)}</strong>
+            <strong className="num" style={{ color: saldo < 0 ? 'var(--alert)' : undefined }}><Din v={saldo} /></strong>
           </div>
         </section>
       )}
@@ -47,7 +48,7 @@ export default async function Financas() {
         <a className="card row between" href={airtonLink('/patrimonio')} target="_blank" rel="noreferrer" aria-label="Patrimônio, abrir o detalhe no AIrton completo" style={{ color: 'inherit' }}>
           <div>
             <div className="small muted">Patrimônio</div>
-            <div className="num" style={{ fontSize: '1.5rem', fontWeight: 300, letterSpacing: '-.02em' }}>{brl(Number(atual))}</div>
+            <div className="num" style={{ fontSize: '1.5rem', fontWeight: 300, letterSpacing: '-.02em' }}><Din v={Number(atual)} /></div>
             {var12 != null && <div className="small" style={{ color: var12 >= 0 ? 'var(--progress)' : 'var(--alert)' }}>{var12 >= 0 ? '+' : ''}{var12.toFixed(1).replace('.', ',')}% em 12 meses</div>}
           </div>
           <Linha valores={serie.map((r) => Number(r.patrimonio))} />
@@ -61,7 +62,7 @@ export default async function Financas() {
             {p.upcoming.slice(0, 5).map((u, i) => (
               <div key={i} className="row between">
                 <span>{u.label} <span className="muted">· {Number(u.date.slice(8, 10))} {nomeMes(u.date)}</span></span>
-                <span className="num" style={{ color: u.amount > 0 ? 'var(--progress)' : undefined }}>{u.amount > 0 ? '+' : '−'}{brl(Math.abs(Number(u.amount)))}</span>
+                <span className="num" style={{ color: u.amount > 0 ? 'var(--progress)' : undefined }}><Din v={Math.abs(Number(u.amount))} sinal={u.amount > 0 ? '+' : '−'} /></span>
               </div>
             ))}
           </div>

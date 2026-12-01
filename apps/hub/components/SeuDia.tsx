@@ -1,3 +1,4 @@
+import { oculta } from '@/lib/din'
 // Linha do tempo do dia (determinística, sem IA): rotina com horário + o que não tem hora marcada.
 export type Bloco = { hora: string | null; minutos?: number | null; texto: string; app: string; feito?: boolean }
 
@@ -22,14 +23,14 @@ export function SeuDia({ blocos, agora }: { blocos: Bloco[]; agora: string }) {
         return (
           <li key={i} className={cls} data-app={b.app}>
             <span className="h">{b.hora}</span><span className="dot" />
-            <span className="t">{b.texto}{b.minutos ? <small> · {b.minutos} min</small> : null}{b.feito && <span className="feito">✓ feito</span>}</span>
+            <span className="t">{oculta(b.texto)}{b.minutos ? <small> · {b.minutos} min</small> : null}{b.feito && <span className="feito">✓ feito</span>}</span>
           </li>
         )
       })}
       {semHora.map((b, i) => (
         <li key={`s${i}`} data-app={b.app}>
           <span className="h">hoje</span><span className="dot" />
-          <span className="t">{b.texto}{b.minutos ? <small> · {b.minutos} min</small> : null}{b.feito && <span className="feito">✓ feito</span>}</span>
+          <span className="t">{oculta(b.texto)}{b.minutos ? <small> · {b.minutos} min</small> : null}{b.feito && <span className="feito">✓ feito</span>}</span>
         </li>
       ))}
     </ol>
