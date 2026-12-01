@@ -8,6 +8,11 @@ import { useEffect, useRef } from 'react'
 
 export type EstadoCerebro = 'parado' | 'ouvindo' | 'pensando' | 'falando' | 'espera'
 
+// Intensidade da voz da IARA agora (0 a 1), atualizada a cada quadro pelo áudio que está tocando (Ouvir.tsx).
+let nivel = 0
+/** Volume atual da fala: o orbe incha e dobra junto com a voz (pulso contínuo, não só por palavra). */
+export function nivelVoz(v: number) { nivel = Math.max(0, Math.min(1, v)) }
+
 /** Faz o cérebro pulsar uma vez (palavra ouvida ou falada). */
 export function pulsar(forca = 1) {
   if (typeof window === 'undefined') return
@@ -66,6 +71,7 @@ export function Cerebro({ estado, tamanho = 240 }: { estado: EstadoCerebro; tama
     const parado = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false
     let amp = CONF[est.current].amp
     let impulso = 0
+    let voz = 0
     let ang = 0.6
     let tempo = 0
     let ultimo = performance.now()
@@ -94,12 +100,14 @@ export function Cerebro({ estado, tamanho = 240 }: { estado: EstadoCerebro; tama
       const resp = Math.sin(agora / 1000 * 1.4) * 0.02
       amp += (cfg.amp + resp - amp) * Math.min(1, dt * 2.5)
       impulso = Math.max(0, impulso - dt * 1.6)
+      voz += (nivel - voz) * Math.min(1, dt * 18) // segue o volume sem tremer
       ang += cfg.giro * dt
       for (let i = ondas.length - 1; i >= 0; i--) if (tempo - ondas[i].t0 > 2.2) ondas.splice(i, 1)
 
       const cs = Math.cos(ang), sn = Math.sin(ang)
       const incl = 0.3, ci = Math.cos(incl), si = Math.sin(incl)
-      const A = amp + impulso * 0.12
+      const A = amp + impulso * 0.12 + voz * 0.22
+      const incha = 1 + voz * 0.1 + impulso * 0.03
       const t = tempo
       ctx!.clearRect(0, 0, tamanho, tamanho)
       for (let i = 0; i < pts.length; i++) {
@@ -119,7 +127,7 @@ export function Cerebro({ estado, tamanho = 240 }: { estado: EstadoCerebro; tama
         const zr = -x0 * sn + z0 * cs
         const y = y0 * ci - zr * si
         const z = y0 * si + zr * ci
-        const s = 1.25 / (2 - z * 0.45)
+        const s = (1.25 / (2 - z * 0.45)) * incha
         const px = cx + x * R * s, py = cy + y * R * s
         const prof = (z + 1) / 2
         const [cr, cg, cb] = cor(Math.min(1, Math.max(0, (y + 1) / 2 + d * 0.25)))
